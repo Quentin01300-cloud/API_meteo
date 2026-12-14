@@ -1,72 +1,218 @@
-<script>
-    // Fonction pour formater la date 
-    function formatDate(date) {
-        return date.toLocaleString('fr-FR', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-        });
-    }
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
 
-    // Fonction pour récupérer les données météo
-    async function fetchWeatherData() {
-        const dataContainer = document.getElementById('weather-data');
-        const lastUpdate = document.getElementById('last-update');
+    <title>Météo de Belley - Bugey</title>
 
-        dataContainer.innerHTML = '<div class="loading">Chargement des données...</div>';
-
-        try {
-            // Coordonnées de Belley (Ain)
-            const lat = 45.7667;
-            const lon = 5.6833;
-
-            // URL de l'API Open-Meteo (sans problème CORS)
-            const apiUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&hourly=rain,temperature_2m,relativehumidity_2m,windspeed_10m&timezone=Europe/Paris`;
-
-            const response = await fetch(apiUrl);
-            if (!response.ok) throw new Error(`Erreur HTTP: ${response.status}`);
-
-            const data = await response.json();
-            const currentWeather = data.current_weather;
-            const hourly = data.hourly;
-
-            // Affiche les données
-            dataContainer.innerHTML = `
-                <div class="data-row">
-                    <span class="data-label">Température:</span>
-                    <span class="data-value">${currentWeather.temperature} °C</span>
-                </div>
-                <div class="data-row">
-                    <span class="data-label">Vitesse du vent:</span>
-                    <span class="data-value">${currentWeather.windspeed} km/h</span>
-                </div>
-                <div class="data-row">
-                    <span class="data-label">Direction du vent:</span>
-                    <span class="data-value">${currentWeather.winddirection} °</span>
-                </div>
-                <div class="data-row">
-                    <span class="data-label">Précipitations (dernière heure):</span>
-                    <span class="data-value">${hourly.rain ? hourly.rain[hourly.rain.length - 1] + " mm" : "0 mm"}</span>
-                </div>
-                <div class="data-row">
-                    <span class="data-label">Humidité:</span>
-                    <span class="data-value">${hourly.relativehumidity_2m ? hourly.relativehumidity_2m[hourly.relativehumidity_2m.length - 1] + " %" : "N/A"}</span>
-                </div>
-            `;
-
-            lastUpdate.textContent = `Dernière mise à jour: ${formatDate(new Date())}`;
-
-        } catch (error) {
-            console.error("Erreur:", error);
-            dataContainer.innerHTML = `<div class="loading" style="color: red;">Erreur: Impossible de charger les données météo. Veuillez réessayer plus tard.</div>`;
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f5f8;
+            color: #263238;
+            margin: 0;
+            padding: 20px;
         }
-    }
 
-    // Charger les données au démarrage
-    fetchWeatherData();
+        .container {
+            max-width: 650px;
+            margin: 30px auto;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.10);
+        }
 
-    // Rafraîchir toutes les 10 minutes
-    setInterval(fetchWeatherData, 10 * 60 * 1000);
-</script>
+        h1 {
+            text-align: center;
+            color: #1769aa;
+            font-size: 24px;
+        }
+
+        .data-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            padding: 14px 5px;
+            border-bottom: 1px solid #e5e5e5;
+        }
+
+        .data-label {
+            font-weight: bold;
+        }
+
+        .data-value {
+            text-align: right;
+            color: #1769aa;
+            font-weight: bold;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .error {
+            color: #c62828;
+            background: #ffebee;
+            padding: 12px;
+            border-radius: 6px;
+        }
+
+        #last-update {
+            text-align: center;
+            color: #666;
+            font-size: 13px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>Données météorologiques de Belley</h1>
+
+        <div id="weather-data">
+            <div class="loading">Chargement des données...</div>
+        </div>
+
+        <p id="last-update"></p>
+    </div>
+
+    <script>
+        // Format de date français
+        function formatDate(date) {
+            return date.toLocaleString('fr-FR', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        // Affichage d'une valeur avec gestion des données absentes
+        function displayValue(value, unit) {
+            if (value === null || value === undefined) {
+                return "Indisponible";
+            }
+
+            return `${value} ${unit}`;
+        }
+
+        // Récupération des données météo
+        async function fetchWeatherData() {
+            const dataContainer = document.getElementById('weather-data');
+            const lastUpdate = document.getElementById('last-update');
+
+            dataContainer.innerHTML =
+                '<div class="loading">Chargement des données...</div>';
+
+            try {
+                // Coordonnées de Belley (Ain)
+                const lat = 45.7667;
+                const lon = 5.6833;
+
+                const apiUrl =
+                    `https://api.open-meteo.com/v1/forecast` +
+                    `?latitude=${lat}` +
+                    `&longitude=${lon}` +
+                    `&current=temperature_2m,relative_humidity_2m,precipitation,rain,wind_speed_10m,wind_direction_10m` +
+                    `&timezone=Europe%2FParis` +
+                    `&wind_speed_unit=kmh`;
+
+                const response = await fetch(apiUrl);
+
+                if (!response.ok) {
+                    throw new Error(`Erreur HTTP : ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                if (!data.current) {
+                    throw new Error("Les données météo sont indisponibles.");
+                }
+
+                const weather = data.current;
+
+                const precipitationInterval =
+                    weather.interval
+                    ? Math.round(weather.interval / 60)
+                    : 15;
+
+                dataContainer.innerHTML = `
+                    <div class="data-row">
+                        <span class="data-label">Température :</span>
+                        <span class="data-value">
+                            ${displayValue(weather.temperature_2m, "°C")}
+                        </span>
+                    </div>
+
+                    <div class="data-row">
+                        <span class="data-label">Humidité :</span>
+                        <span class="data-value">
+                            ${displayValue(weather.relative_humidity_2m, "%")}
+                        </span>
+                    </div>
+
+                    <div class="data-row">
+                        <span class="data-label">Vitesse du vent :</span>
+                        <span class="data-value">
+                            ${displayValue(weather.wind_speed_10m, "km/h")}
+                        </span>
+                    </div>
+
+                    <div class="data-row">
+                        <span class="data-label">Direction du vent :</span>
+                        <span class="data-value">
+                            ${displayValue(weather.wind_direction_10m, "°")}
+                        </span>
+                    </div>
+
+                    <div class="data-row">
+                        <span class="data-label">
+                            Précipitations (dernières ${precipitationInterval} min) :
+                        </span>
+                        <span class="data-value">
+                            ${displayValue(weather.precipitation, "mm")}
+                        </span>
+                    </div>
+
+                    <div class="data-row">
+                        <span class="data-label">Pluie :</span>
+                        <span class="data-value">
+                            ${displayValue(weather.rain, "mm")}
+                        </span>
+                    </div>
+                `;
+
+                lastUpdate.textContent =
+                    `Dernière mise à jour : ${formatDate(new Date())}`;
+
+            } catch (error) {
+                console.error("Erreur météo :", error);
+
+                dataContainer.innerHTML = `
+                    <div class="error">
+                        Impossible de charger les données météo.
+                        <br>
+                        ${error.message}
+                    </div>
+                `;
+
+                lastUpdate.textContent =
+                    "Veuillez réessayer ultérieurement.";
+            }
+        }
+
+        // Chargement au démarrage
+        fetchWeatherData();
+
+        // Actualisation toutes les 10 minutes
+        setInterval(fetchWeatherData, 10 * 60 * 1000);
+    </script>
+
+</body>
+</html>
